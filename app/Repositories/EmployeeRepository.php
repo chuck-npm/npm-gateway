@@ -45,14 +45,13 @@ final class EmployeeRepository implements EmployeeStoreInterface,EmployeeDirecto
     public function searchDirectory(EmployeeDirectoryCriteria $criteria):array
     {
         [$where,$types,$params]=$this->directoryWhere($criteria);
-        $orders=['employee_number'=>'e.employee_number','name'=>'e.last_name, e.first_name','job_title'=>'e.job_title','employee_class'=>'e.employee_class','status'=>'e.employment_status','primary_property'=>'primary_property_name'];
-        $direction=$criteria->direction==='desc'?'DESC':'ASC';$order=$orders[$criteria->sort]??$orders['name'];$offset=($criteria->page-1)*$criteria->perPage;
+        $offset=($criteria->page-1)*$criteria->perPage;
         $sql="SELECT e.public_id employee_public_id,e.employee_number,CONCAT(e.first_name,' ',e.last_name) display_name,e.job_title,e.employee_class,e.employment_status,e.business_email,e.company_phone,
             COALESCE((SELECT p.display_name FROM employee_property_assignments a JOIN properties p ON p.id=a.property_id WHERE a.employee_id=e.id AND a.ends_on IS NULL AND a.is_primary=1 ORDER BY a.starts_on DESC LIMIT 1),
               CASE WHEN e.employee_class='corporate' THEN 'Corporate' ELSE NULL END,
               CASE WHEN EXISTS(SELECT 1 FROM employee_property_assignments a2 WHERE a2.employee_id=e.id AND a2.ends_on IS NULL) THEN 'Multiple properties' ELSE 'Not assigned' END) primary_property_name,
             CASE WHEN u.id IS NULL THEN 'none' WHEN u.status='active' THEN 'enabled' ELSE 'disabled' END gateway_access_state
-            FROM employees e LEFT JOIN users u ON u.employee_id=e.id {$where} ORDER BY {$order} {$direction}, e.employee_number ASC LIMIT ? OFFSET ?";
+            FROM employees e LEFT JOIN users u ON u.employee_id=e.id {$where} ORDER BY e.first_name ASC, e.last_name ASC, e.employee_number ASC, e.id ASC LIMIT ? OFFSET ?";
         $params[]=$criteria->perPage;$params[]=$offset;$types.='ii';$statement=$this->connection->prepare($sql);$this->bind($statement,$types,$params);$statement->execute();$rows=$statement->get_result()->fetch_all(MYSQLI_ASSOC);$statement->close();return $rows;
     }
     public function countDirectoryResults(EmployeeDirectoryCriteria $criteria):int

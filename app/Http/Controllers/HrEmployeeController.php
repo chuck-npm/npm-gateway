@@ -19,7 +19,7 @@ final class HrEmployeeController
     public function __construct(private readonly EmployeeDirectoryCriteriaFactory $criteria,private readonly EmployeeDirectoryService $directory,private readonly HrEmployeeCreationService $creation,private readonly HrEmployeeEditService $editing,private readonly EmployeeCreationSubmissionStore $submissions,private readonly CorporateAccessService $access,private readonly CorporateToolsProviderInterface $tools,private readonly CsrfService $csrf,private readonly FlashSession $flash,private readonly string $views){}
     public function index(Request $request,AuthenticatedRequestContext $context):Response
     {
-        if(!$this->allowed($context))return new Response(403,'Forbidden');$user=$context->user;$logoutCsrfToken=$this->csrf->token();$directoryPage=$this->directory->search($this->criteria->fromQuery($request->query));$success=(string)$this->flash->pull('hr_employee_success','');$navbarCorporateItems=$this->tools->tools($context);ob_start();require $this->views.'/human-resources/employees/index.php';return new Response(200,(string)ob_get_clean());
+        if(!$this->allowed($context))return new Response(403,'Forbidden');$user=$context->user;$logoutCsrfToken=$this->csrf->token();$directoryPage=$this->directory->search($this->criteria->fromQuery($request->query));$success=(string)$this->flash->pull('hr_employee_success','');$navbarCorporateItems=$this->tools->tools($context);ob_start();require $this->views.'/human-resources/employees/index.php';return new Response(200,(string)ob_get_clean(),['Cache-Control'=>'private, no-store']);
     }
     public function create(AuthenticatedRequestContext $context):Response
     {

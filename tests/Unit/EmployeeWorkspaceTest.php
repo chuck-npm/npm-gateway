@@ -3,6 +3,7 @@ declare(strict_types=1);
 use NpmGateway\Contracts\EmployeeDirectoryStoreInterface;
 use NpmGateway\Http\AuthenticatedRequestContext;
 use NpmGateway\Http\Controllers\EmployeeWorkspaceController;
+use NpmGateway\Http\Controllers\HrEmployeeController;
 use NpmGateway\Http\Request;
 use NpmGateway\Security\CsrfService;
 use NpmGateway\Services\CorporateAccessService;
@@ -10,6 +11,7 @@ use NpmGateway\Services\CorporateToolsProvider;
 use NpmGateway\Services\EmployeeDirectoryCriteriaFactory;
 use NpmGateway\Services\EmployeeDirectoryService;
 use NpmGateway\Support\PhoneFormatter;
+use NpmGateway\Support\FlashSession;
 use NpmGateway\ValueObjects\AuthenticatedUser;
 use NpmGateway\ValueObjects\EmployeeDirectoryCriteria;
 use PHPUnit\Framework\TestCase;
@@ -45,11 +47,25 @@ final class EmployeeWorkspaceTest extends TestCase
         self::assertDoesNotMatchRegularExpression('/\\b(?:SELECT|INSERT|UPDATE|DELETE)\\b/i',$controller);self::assertStringNotContainsString('Repositories\\',$controller);
         self::assertDoesNotMatchRegularExpression('/\\b(?:INSERT|UPDATE|DELETE|begin_transaction|commit|rollback)\\b/i',$service);
         $directoryStart=(int)strpos($repository,'public function searchDirectory');$directoryEnd=(int)strpos($repository,'public function countDirectoryResults',$directoryStart);$directorySource=substr($repository,$directoryStart,$directoryEnd-$directoryStart);foreach(['personal_email','personal_phone','password_hash','failed_login_count','user_sessions'] as $private)self::assertStringNotContainsString($private,$directorySource);
-        self::assertStringContainsString('prepare(',$repository);self::assertStringContainsString('$orders=[',$repository);
+        self::assertStringContainsString('prepare(',$repository);
         $routes=file_get_contents($root.'/app/Http/WebKernel.php');foreach(["method==='POST'&&preg_match('#^/employees","method==='PUT'","method==='PATCH'","method==='DELETE'"] as $write)self::assertStringNotContainsString($write,$routes);
         self::assertStringNotContainsString('/employees/{publicId}',file_get_contents($root.'/routes/web.php'));self::assertStringNotContainsString('function show(',$controller);
         self::assertFileDoesNotExist($root.'/resources/views/employees/show.php');self::assertFileDoesNotExist($root.'/app/ValueObjects/EmployeeDirectoryProfile.php');self::assertFileDoesNotExist($root.'/app/Exceptions/Domain/EmployeeNotFoundException.php');
         self::assertFileDoesNotExist($root.'/database/migrations/202607270003_employee_workspace.php');
+    }
+    public function testRepositoryAlwaysOrdersDirectoryByFirstNameLastNameAndEmployeeIdentity():void
+    {
+        $repository=file_get_contents(dirname(__DIR__,2).'/app/Repositories/EmployeeRepository.php');
+        $directoryStart=(int)strpos($repository,'public function searchDirectory');$directoryEnd=(int)strpos($repository,'public function countDirectoryResults',$directoryStart);$directorySource=substr($repository,$directoryStart,$directoryEnd-$directoryStart);
+        self::assertStringContainsString('{$where} ORDER BY e.first_name ASC, e.last_name ASC, e.employee_number ASC, e.id ASC LIMIT ? OFFSET ?',$directorySource);
+        self::assertStringNotContainsString('$criteria->sort',$directorySource);self::assertStringNotContainsString('$criteria->direction',$directorySource);
+    }
+    public function testHrEmployeeGetPathRendersRepositorySequenceAndDisablesBrowserCaching():void
+    {
+        $rows=[];foreach([['Lundquist','Chuck','NPM000001'],['Jones','Ron','NPM000005'],['Hiers','Summer','NPM000007']]as[$last,$first,$number])$rows[]=['employee_public_id'=>str_repeat($last[0],26),'employee_number'=>$number,'display_name'=>$first.' '.$last,'job_title'=>'Tester','employee_class'=>'corporate','employment_status'=>'active','business_email'=>null,'company_phone'=>null,'primary_property_name'=>'Corporate','gateway_access_state'=>'enabled'];
+        $accessStore=new class implements \NpmGateway\Contracts\CategoryAccessStoreInterface{public function hasEffectiveMembership(int$userId,string$category):bool{return$category==='human-resources';}public function findUserByUsername(string$username):?array{return null;}public function allUsers():array{return[];}public function memberships():array{return[];}public function grant(array$membership):void{}public function revoke(int$userId,string$category):void{}};$categories=(require dirname(__DIR__,2).'/config/corporate-access.php')['categories'];$access=new CorporateAccessService($accessStore,$categories);
+        $session=[];$controller=(new ReflectionClass(HrEmployeeController::class))->newInstanceWithoutConstructor();$dependencies=['criteria'=>new EmployeeDirectoryCriteriaFactory(),'directory'=>new EmployeeDirectoryService(new FakeEmployeeDirectoryStore($rows),new PhoneFormatter()),'access'=>$access,'tools'=>new CorporateToolsProvider($access),'csrf'=>new CsrfService($session),'flash'=>new FlashSession($session),'views'=>dirname(__DIR__,2).'/resources/views'];foreach($dependencies as$name=>$dependency){$property=new ReflectionProperty($controller,$name);$property->setValue($controller,$dependency);}
+        $response=$controller->index(new Request('GET','/human-resources/employees'),new AuthenticatedRequestContext($this->user(),'TEST-token'));self::assertSame(200,$response->status);self::assertSame('private, no-store',$response->headers['Cache-Control']);$positions=array_map(fn(string$name):int=>(int)strpos($response->body,$name),['Chuck Lundquist','Ron Jones','Summer Hiers']);self::assertSame($positions,array_values($positions));self::assertTrue($positions[0]<$positions[1]&&$positions[1]<$positions[2]);
     }
     public function testConfirmedFutureRulesAreDocumentedWithoutImplementation():void
     {
@@ -66,6 +82,7 @@ final class EmployeeWorkspaceTest extends TestCase
 }
 final class FakeEmployeeDirectoryStore implements EmployeeDirectoryStoreInterface
 {
-    public function searchDirectory(EmployeeDirectoryCriteria $criteria):array{return [['employee_public_id'=>str_repeat('A',26),'employee_number'=>'NPM000001','display_name'=>'Test Employee','job_title'=>'Tester','employee_class'=>'manager','employment_status'=>'active','business_email'=>'work@example.test','company_phone'=>'5702133312','primary_property_name'=>'Not assigned','gateway_access_state'=>'enabled']];}
-    public function countDirectoryResults(EmployeeDirectoryCriteria $criteria):int{return 1;}
+    public function __construct(private readonly ?array$rows=null){}
+    public function searchDirectory(EmployeeDirectoryCriteria $criteria):array{return$this->rows??[['employee_public_id'=>str_repeat('A',26),'employee_number'=>'NPM000001','display_name'=>'Test Employee','job_title'=>'Tester','employee_class'=>'manager','employment_status'=>'active','business_email'=>'work@example.test','company_phone'=>'5702133312','primary_property_name'=>'Not assigned','gateway_access_state'=>'enabled']];}
+    public function countDirectoryResults(EmployeeDirectoryCriteria $criteria):int{return count($this->searchDirectory($criteria));}
 }
