@@ -113,6 +113,7 @@ return [
     '/human-resources/properties/{propertyPublicId}/edit' => ['names'=>['GET'=>'hr.properties.edit','POST'=>'hr.properties.update'],'methods'=>['GET','POST'],'controller'=>'property-workspace','middleware'=>['authentication','corporate-access']],
     '/human-resources/employees' => ['names'=>['GET'=>'hr.employees.index','POST'=>'hr.employees.store'],'methods'=>['GET','POST'],'controller'=>'hr-employee','middleware'=>['authentication','corporate-access']],
     '/human-resources/employees/create' => ['name'=>'hr.employees.create','methods'=>['GET'],'controller'=>'hr-employee','middleware'=>['authentication','corporate-access']],
+    '/human-resources/employees/{employeePublicId}/edit' => ['names'=>['GET'=>'hr.employees.edit','POST'=>'hr.employees.update'],'methods'=>['GET','POST'],'controller'=>'hr-employee','middleware'=>['authentication','corporate-access']],
     '/component-showcase' => [
         'view' => 'pages/component-showcase.php',
         'environments' => ['local', 'development'],

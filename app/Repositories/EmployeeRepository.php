@@ -5,9 +5,10 @@ use mysqli;
 use NpmGateway\Contracts\EmployeeStoreInterface;
 use NpmGateway\Contracts\EmployeeDirectoryStoreInterface;
 use NpmGateway\Contracts\HrEmployeeStoreInterface;
+use NpmGateway\Contracts\HrEmployeeEditStoreInterface;
 use NpmGateway\ValueObjects\EmployeeDirectoryCriteria;
 use NpmGateway\Exceptions\Domain\ActivePrimaryPropertyManagerConflictException;
-final class EmployeeRepository implements EmployeeStoreInterface,EmployeeDirectoryStoreInterface,HrEmployeeStoreInterface
+final class EmployeeRepository implements EmployeeStoreInterface,EmployeeDirectoryStoreInterface,HrEmployeeStoreInterface,HrEmployeeEditStoreInterface
 {
     public function __construct(private readonly mysqli $connection) {}
     public function employeeNumberExists(string $employeeNumber): bool
@@ -79,6 +80,16 @@ final class EmployeeRepository implements EmployeeStoreInterface,EmployeeDirecto
         $s=$this->connection->prepare('INSERT INTO employee_property_assignments(public_id,employee_id,property_id,assignment_type,is_primary,starts_on,ends_on,created_by,updated_by) VALUES(?,?,?,?,1,?,NULL,?,?)');$s->bind_param('siissii',$a['public_id'],$a['employee_id'],$a['property_id'],$a['assignment_type'],$a['starts_on'],$a['created_by'],$a['updated_by']);try{$s->execute();}catch(\mysqli_sql_exception $e){$s->close();if($a['assignment_type']==='property_manager'&&$e->getCode()===1062)throw new ActivePrimaryPropertyManagerConflictException('Active primary Property Manager conflict.',0,$e);throw $e;}$id=$this->connection->insert_id;$s->close();return $id;
     }
     public function hasActivePrimaryPropertyManager(int $propertyId):bool{$s=$this->connection->prepare("SELECT 1 FROM employee_property_assignments WHERE property_id=? AND assignment_type='property_manager' AND is_primary=1 AND ends_on IS NULL LIMIT 1");$s->bind_param('i',$propertyId);$s->execute();$exists=$s->get_result()->num_rows>0;$s->close();return $exists;}
+    public function findEditable(string $publicId,bool $lock=false):?array
+    {
+        $sql="SELECT e.*,u.id user_id,u.public_id user_public_id,u.username,u.status account_status,u.disabled_at,a.id primary_assignment_id,a.property_id primary_property_id,a.assignment_type primary_assignment_type,p.public_id primary_property_public_id,p.display_name primary_property_name FROM employees e LEFT JOIN users u ON u.employee_id=e.id LEFT JOIN employee_property_assignments a ON a.employee_id=e.id AND a.is_primary=1 AND a.ends_on IS NULL LEFT JOIN properties p ON p.id=a.property_id WHERE e.public_id=? LIMIT 1".($lock?' FOR UPDATE':'');$s=$this->connection->prepare($sql);$s->bind_param('s',$publicId);$s->execute();$row=$s->get_result()->fetch_assoc();$s->close();return is_array($row)?$row:null;
+    }
+    public function businessEmailExists(string$email,int$excludeEmployeeId):bool{$s=$this->connection->prepare('SELECT 1 FROM employees WHERE business_email=? AND id<>? LIMIT 1');$s->bind_param('si',$email,$excludeEmployeeId);$s->execute();$exists=$s->get_result()->num_rows>0;$s->close();return$exists;}
+    public function hasOtherActivePrimaryPropertyManager(int$propertyId,int$employeeId):bool{$s=$this->connection->prepare("SELECT 1 FROM employee_property_assignments WHERE property_id=? AND employee_id<>? AND assignment_type='property_manager' AND is_primary=1 AND ends_on IS NULL LIMIT 1");$s->bind_param('ii',$propertyId,$employeeId);$s->execute();$exists=$s->get_result()->num_rows>0;$s->close();return$exists;}
+    public function updateEmployee(int$id,array$e):void{$s=$this->connection->prepare('UPDATE employees SET employee_class=?,first_name=?,last_name=?,date_of_birth=?,business_email=?,personal_email=?,company_phone=?,personal_phone=?,job_title=?,employment_status=?,start_date=?,comments=?,updated_by=? WHERE id=?');$s->bind_param('ssssssssssssii',$e['employee_class'],$e['first_name'],$e['last_name'],$e['date_of_birth'],$e['business_email'],$e['personal_email'],$e['company_phone'],$e['personal_phone'],$e['job_title'],$e['employment_status'],$e['start_date'],$e['comments'],$e['updated_by'],$id);$s->execute();$s->close();}
+    public function updateAccountStatus(int$userId,string$status,?string$disabledAt,int$actorUserId):void{$sql=$status==='active'?'UPDATE users SET status=?,disabled_at=?,failed_login_count=0,locked_until=NULL,updated_by=? WHERE id=?':'UPDATE users SET status=?,disabled_at=?,updated_by=? WHERE id=?';$s=$this->connection->prepare($sql);$s->bind_param('ssii',$status,$disabledAt,$actorUserId,$userId);$s->execute();$s->close();}
+    public function revokeActiveSessions(int$userId,string$at):void{$reason='account_disabled';$s=$this->connection->prepare('UPDATE user_sessions SET revoked_at=?,revocation_reason=? WHERE user_id=? AND revoked_at IS NULL');$s->bind_param('ssi',$at,$reason,$userId);$s->execute();$s->close();}
+    public function endActiveAssignments(int$employeeId,string$endsOn,int$actorUserId,bool$all):void{$sql='UPDATE employee_property_assignments SET ends_on=GREATEST(starts_on,?),updated_by=? WHERE employee_id=? AND ends_on IS NULL'.($all?'':' AND is_primary=1');$s=$this->connection->prepare($sql);$s->bind_param('sii',$endsOn,$actorUserId,$employeeId);$s->execute();$s->close();}
     /** @return array{string,string,list<mixed>} */
     private function directoryWhere(EmployeeDirectoryCriteria $criteria):array
     {
