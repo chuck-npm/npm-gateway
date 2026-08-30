@@ -6,6 +6,7 @@ use NpmGateway\Exceptions\Domain\InvalidHrEmployeeDataException;
 use NpmGateway\Support\PhoneFormatter;
 final class HrEmployeeEditValidator
 {
+    public const MANAGER_JOB_TITLES=['Property Manager','Assistant Property Manager'];
     public function __construct(private readonly HrEmployeeEditStoreInterface $employees,private readonly PhoneFormatter $phones){}
     public function validate(array $input,array $current):array
     {
@@ -13,6 +14,7 @@ final class HrEmployeeEditValidator
         $v['gateway_access']=isset($input['gateway_access'])&&(string)$input['gateway_access']==='1';$errors=[];
         foreach(['first_name'=>75,'last_name'=>75,'job_title'=>100]as$key=>$max)if($v[$key]===''||strlen($v[$key])>$max||preg_match('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/',$v[$key]))$errors[$key]='This field is required and must contain valid plain text.';
         if(!in_array($v['employee_class'],['corporate','manager','maintenance'],true))$errors['employee_class']='Select Corporate, Manager, or Maintenance.';
+        elseif($v['employee_class']==='manager'&&!in_array($v['job_title'],self::MANAGER_JOB_TITLES,true))$errors['job_title']='Select Property Manager or Assistant Property Manager.';
         if(!in_array($v['employment_status'],['active','leave','inactive','terminated'],true))$errors['employment_status']='Select a valid employment status.';
         $start=\DateTimeImmutable::createFromFormat('!Y-m-d',$v['start_date']);if(!$start||$start->format('Y-m-d')!==$v['start_date'])$errors['start_date']='Enter a valid start date.';
         if($v['date_of_birth']==='')$v['date_of_birth']=null;else{$birth=\DateTimeImmutable::createFromFormat('!Y-m-d',$v['date_of_birth']);if(!$birth||$birth->format('Y-m-d')!==$v['date_of_birth'])$errors['date_of_birth']='Enter a valid Date of Birth.';elseif($birth>new \DateTimeImmutable('today'))$errors['date_of_birth']='Date of Birth cannot be in the future.';}

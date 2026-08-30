@@ -28,5 +28,6 @@ $flyerUploadVersion = is_file($flyerUploadPath) ? (string) filemtime($flyerUploa
 <?php if(!empty($documentViewerAssets)): ?><script type="module" src="/assets/js/document-viewer.js"></script><?php endif; ?>
 <?php if(!empty($rmAuditReportAssets)): ?><script type="module" src="/assets/js/rm-audit-report.js"></script><?php endif; ?>
 <?php if(!empty($flyerUploadAssets)): ?><script src="/assets/js/marketing-flyer-upload.js?v=<?= rawurlencode($flyerUploadVersion) ?>" defer></script><?php endif; ?>
+<?php if(!empty($employeeEditAssets)): ?><script type="module" src="/assets/js/employee-edit.js"></script><?php endif; ?>
 </body>
 </html>

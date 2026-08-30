@@ -21,7 +21,19 @@ final class HrEmployeeEditWorkflowTest extends TestCase
     }
     public function testJobTitleOnlyUpdateIsAtomicAndAuditsOnlyTheChange():void
     {
-        [$service,$store,$tx,$audits]=$this->service();$result=$service->update(str_repeat('E',26),$this->input(['job_title'=>'Regional Manager']),$this->actor());self::assertTrue($result);self::assertSame(1,$tx->begins);self::assertSame(1,$tx->commits);self::assertSame(0,$tx->rollbacks);self::assertSame(0,$store->ended);self::assertSame([], $store->assignments);self::assertCount(1,$audits->events);self::assertSame('hr.employee_updated',$audits->events[0]['event_type']);self::assertSame(['job_title'],array_keys($audits->events[0]['metadata']['changes']));self::assertArrayNotHasKey('password_hash',$audits->events[0]['metadata']);
+        [$service,$store,$tx,$audits]=$this->service();$result=$service->update(str_repeat('E',26),$this->input(['job_title'=>'Assistant Property Manager']),$this->actor());self::assertTrue($result);self::assertSame('Assistant Property Manager',$store->current['job_title']);self::assertSame(1,$tx->begins);self::assertSame(1,$tx->commits);self::assertSame(0,$tx->rollbacks);self::assertSame(0,$store->ended);self::assertSame([], $store->assignments);self::assertCount(1,$audits->events);self::assertSame('hr.employee_updated',$audits->events[0]['event_type']);self::assertSame(['job_title'],array_keys($audits->events[0]['metadata']['changes']));self::assertArrayNotHasKey('password_hash',$audits->events[0]['metadata']);
+    }
+    public function testManagerCanChangeBackToPropertyManager():void
+    {
+        [$service,$store]=$this->service();$store->current['job_title']='Assistant Property Manager';self::assertTrue($service->update(str_repeat('E',26),$this->input(),$this->actor()));self::assertSame('Property Manager',$store->current['job_title']);
+    }
+    public function testUnsupportedManagerTitlesAreRejectedAndSubmittedValueIsPreserved():void
+    {
+        $store=new EditEmployeeStore();$validator=new HrEmployeeEditValidator($store,new PhoneFormatter());foreach(['Regional Manager','Controller']as$title){try{$validator->validate($this->input(['employee_class'=>'manager','job_title'=>$title]),$store->current);self::fail('Unsupported Manager title accepted.');}catch(InvalidHrEmployeeDataException$e){self::assertSame('Select Property Manager or Assistant Property Manager.',$e->errors['job_title']);self::assertSame($title,$e->input['job_title']);}}
+    }
+    public function testCorporateAndMaintenanceJobTitlesRemainFreeText():void
+    {
+        $store=new EditEmployeeStore();$validator=new HrEmployeeEditValidator($store,new PhoneFormatter());self::assertSame('Controller',$validator->validate($this->input(['employee_class'=>'corporate','job_title'=>'Controller','property_id'=>'']),$store->current)['job_title']);self::assertSame('HVAC Technician',$validator->validate($this->input(['employee_class'=>'maintenance','job_title'=>'HVAC Technician','gateway_access'=>'0']),$store->current)['job_title']);
     }
     public function testManagerPropertyChangeEndsPrimaryAndPreservesOtherAccessArchitecture():void
     {
