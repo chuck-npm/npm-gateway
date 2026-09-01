@@ -98,6 +98,7 @@ final class SchemaVerifier
         if(isset($executed[ApartmentsComSchema::MIGRATION])){$this->verifyApartmentsComSchema();}
         if(isset($executed[ZillowComSchema::MIGRATION])){$this->verifyZillowComSchema();}
         if(isset($executed[ChaseStatementsSchema::MIGRATION])){$this->verifyChaseStatementsSchema();}
+        if(isset($executed[ChaseCardHoldersSchema::MIGRATION])){$this->verifyChaseCardHoldersSchema();}
 
         return [
             'Schema verification passed.',
@@ -111,6 +112,11 @@ final class SchemaVerifier
         foreach(ChaseStatementsSchema::TABLES as$table){$meta=$this->tableMetadata($table);if(strcasecmp($meta['engine'],'InnoDB')!==0||strcasecmp($meta['collation'],'utf8mb4_0900_ai_ci')!==0)throw new MigrationException("{$table} has an invalid engine or collation.");foreach($meta['foreign_keys']as$key=>$rule)if($rule!=='RESTRICT')throw new MigrationException("Invalid foreign key {$key} on {$table}.");}
         $imports=$this->tableMetadata('chase_statement_imports');foreach(['uq_chase_statement_imports_public_id','uq_chase_statement_imports_file_sha256','idx_chase_statement_imports_range','idx_chase_statement_imports_imported']as$index)if(!isset($imports['indexes'][$index]))throw new MigrationException("Missing index {$index} on chase_statement_imports.");
         $transactions=$this->tableMetadata('chase_statement_transactions');foreach(['uq_chase_statement_transactions_public_id','uq_chase_statement_transactions_import_row','idx_chase_statement_transactions_post','idx_chase_statement_transactions_type_post','idx_chase_statement_transactions_card_post','idx_chase_statement_transactions_category_post','idx_chase_statement_transactions_import']as$index)if(!isset($transactions['indexes'][$index]))throw new MigrationException("Missing index {$index} on chase_statement_transactions.");
+    }
+
+    private function verifyChaseCardHoldersSchema():void
+    {
+        $meta=$this->tableMetadata(ChaseCardHoldersSchema::TABLE);if(strcasecmp($meta['engine'],'InnoDB')!==0||strcasecmp($meta['collation'],'utf8mb4_0900_ai_ci')!==0)throw new MigrationException('chase_card_holders has an invalid engine or collation.');foreach(['uq_chase_card_holders_public_id','uq_chase_card_holders_last_four','idx_chase_card_holders_name','idx_chase_card_holders_created_by','idx_chase_card_holders_updated_by']as$index)if(!isset($meta['indexes'][$index]))throw new MigrationException("Missing index {$index} on chase_card_holders.");foreach(['chk_chase_card_holders_last_four','chk_chase_card_holders_name']as$check)if(!isset($meta['checks'][$check]))throw new MigrationException("Missing check {$check} on chase_card_holders.");foreach($meta['foreign_keys']as$key=>$rule)if($rule!=='RESTRICT')throw new MigrationException("Invalid foreign key {$key} on chase_card_holders.");
     }
 
     private function verifyCallLogsSchema():void
