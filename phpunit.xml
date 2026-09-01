@@ -4,6 +4,10 @@
          bootstrap="vendor/autoload.php"
          cacheDirectory=".phpunit.cache"
          colors="true">
+    <php>
+        <env name="DB_NAME" value="npmgateway_test" force="true"/>
+        <env name="MIGRATION_DB_NAME" value="npmgateway_test" force="true"/>
+    </php>
     <testsuites>
         <testsuite name="Unit">
             <directory>tests/Unit</directory>

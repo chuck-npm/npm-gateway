@@ -97,12 +97,20 @@ final class SchemaVerifier
         if(isset($executed[CallLogDestinationsSchema::MIGRATION])){$this->verifyCompleteCallLogDestinations();}
         if(isset($executed[ApartmentsComSchema::MIGRATION])){$this->verifyApartmentsComSchema();}
         if(isset($executed[ZillowComSchema::MIGRATION])){$this->verifyZillowComSchema();}
+        if(isset($executed[ChaseStatementsSchema::MIGRATION])){$this->verifyChaseStatementsSchema();}
 
         return [
             'Schema verification passed.',
             sprintf('Executed migrations: %d', count($records)),
             sprintf('Pending migrations: %d', $pending),
         ];
+    }
+
+    private function verifyChaseStatementsSchema():void
+    {
+        foreach(ChaseStatementsSchema::TABLES as$table){$meta=$this->tableMetadata($table);if(strcasecmp($meta['engine'],'InnoDB')!==0||strcasecmp($meta['collation'],'utf8mb4_0900_ai_ci')!==0)throw new MigrationException("{$table} has an invalid engine or collation.");foreach($meta['foreign_keys']as$key=>$rule)if($rule!=='RESTRICT')throw new MigrationException("Invalid foreign key {$key} on {$table}.");}
+        $imports=$this->tableMetadata('chase_statement_imports');foreach(['uq_chase_statement_imports_public_id','uq_chase_statement_imports_file_sha256','idx_chase_statement_imports_range','idx_chase_statement_imports_imported']as$index)if(!isset($imports['indexes'][$index]))throw new MigrationException("Missing index {$index} on chase_statement_imports.");
+        $transactions=$this->tableMetadata('chase_statement_transactions');foreach(['uq_chase_statement_transactions_public_id','uq_chase_statement_transactions_import_row','idx_chase_statement_transactions_post','idx_chase_statement_transactions_type_post','idx_chase_statement_transactions_card_post','idx_chase_statement_transactions_category_post','idx_chase_statement_transactions_import']as$index)if(!isset($transactions['indexes'][$index]))throw new MigrationException("Missing index {$index} on chase_statement_transactions.");
     }
 
     private function verifyCallLogsSchema():void

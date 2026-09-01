@@ -1,0 +1,1 @@
+<?php declare(strict_types=1);namespace NpmGateway\Database\Migration;final class ChaseStatementsSchema{public const MIGRATION='202609010028_chase_statements';public const TABLES=['chase_statement_imports','chase_statement_transactions'];}
