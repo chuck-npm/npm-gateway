@@ -99,6 +99,7 @@ final class SchemaVerifier
         if(isset($executed[ZillowComSchema::MIGRATION])){$this->verifyZillowComSchema();}
         if(isset($executed[ChaseStatementsSchema::MIGRATION])){$this->verifyChaseStatementsSchema();}
         if(isset($executed[ChaseCardHoldersSchema::MIGRATION])){$this->verifyChaseCardHoldersSchema();}
+        if(isset($executed[LegacyCreditCardPurchasesSchema::MIGRATION])){$this->verifyLegacyCreditCardPurchasesSchema();}
 
         return [
             'Schema verification passed.',
@@ -117,6 +118,14 @@ final class SchemaVerifier
     private function verifyChaseCardHoldersSchema():void
     {
         $meta=$this->tableMetadata(ChaseCardHoldersSchema::TABLE);if(strcasecmp($meta['engine'],'InnoDB')!==0||strcasecmp($meta['collation'],'utf8mb4_0900_ai_ci')!==0)throw new MigrationException('chase_card_holders has an invalid engine or collation.');foreach(['uq_chase_card_holders_public_id','uq_chase_card_holders_last_four','idx_chase_card_holders_name','idx_chase_card_holders_created_by','idx_chase_card_holders_updated_by']as$index)if(!isset($meta['indexes'][$index]))throw new MigrationException("Missing index {$index} on chase_card_holders.");foreach(['chk_chase_card_holders_last_four','chk_chase_card_holders_name']as$check)if(!isset($meta['checks'][$check]))throw new MigrationException("Missing check {$check} on chase_card_holders.");foreach($meta['foreign_keys']as$key=>$rule)if($rule!=='RESTRICT')throw new MigrationException("Invalid foreign key {$key} on chase_card_holders.");
+    }
+
+    private function verifyLegacyCreditCardPurchasesSchema():void
+    {
+        $purchase=$this->tableMetadata('credit_card_purchases');foreach(['historical_purchaser']as$column)if(!isset($purchase['columns'][$column]))throw new MigrationException("Missing column {$column} on credit_card_purchases.");if(!isset($purchase['checks']['chk_cc_purchases_purchaser_identity']))throw new MigrationException('Missing historical purchaser identity constraint.');
+        foreach(LegacyCreditCardPurchasesSchema::TABLES as$table){$meta=$this->tableMetadata($table);if(strcasecmp($meta['engine'],'InnoDB')!==0||strcasecmp($meta['collation'],'utf8mb4_0900_ai_ci')!==0)throw new MigrationException("{$table} has an invalid engine or collation.");foreach($meta['foreign_keys']as$key=>$rule)if($rule!=='RESTRICT')throw new MigrationException("Invalid foreign key {$key} on {$table}.");}
+        $sources=$this->tableMetadata('credit_card_purchase_legacy_sources');foreach(['uq_cc_legacy_sources_identity','uq_cc_legacy_sources_purchase','uq_cc_legacy_sources_external']as$index)if(!isset($sources['indexes'][$index]))throw new MigrationException("Missing index {$index} on credit_card_purchase_legacy_sources.");
+        $items=$this->tableMetadata('credit_card_purchase_import_items');if(!isset($items['indexes']['uq_cc_import_items_run_cc']))throw new MigrationException('Missing import-item idempotency index.');
     }
 
     private function verifyCallLogsSchema():void

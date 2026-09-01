@@ -141,6 +141,8 @@ use NpmGateway\Services\ApplicationReviewValidator;
 use NpmGateway\Services\ApplicationReviewService;
 use NpmGateway\Services\CreditCardPurchaseService;
 use NpmGateway\Services\CreditCardPurchaseValidator;
+use NpmGateway\Services\LegacyCreditCardMigrationPreflightService;
+use NpmGateway\Services\LegacyCreditCardMigrationService;
 use NpmGateway\Services\CreditCardReceiptTestCleanupService;
 use NpmGateway\Services\ApplicationReviewQueryService;
 use NpmGateway\Notifications\ApplicationReviewEmailSender;
@@ -261,6 +263,8 @@ final class ServiceProvider
         $container->set(RmCorrectionRepository::class,static fn(Container $c):RmCorrectionRepository=>new RmCorrectionRepository($c->get(mysqli::class)));
         $container->set(RmAuditRepository::class,static fn(Container $c):RmAuditRepository=>new RmAuditRepository($c->get(mysqli::class)));
         $container->set(CreditCardPurchaseRepository::class,static fn(Container $c):CreditCardPurchaseRepository=>new CreditCardPurchaseRepository($c->get(mysqli::class)));
+        $container->set(LegacyCreditCardMigrationPreflightService::class,static fn():LegacyCreditCardMigrationPreflightService=>new LegacyCreditCardMigrationPreflightService());
+        $container->set(LegacyCreditCardMigrationService::class,static fn(Container $c):LegacyCreditCardMigrationService=>new LegacyCreditCardMigrationService($c->get(mysqli::class),$c->get(StorageAdapterInterface::class),$c->get(StorageConfiguration::class),$c->get(PublicIdGenerator::class),$c->get(LegacyCreditCardMigrationPreflightService::class),$c->get(ClockInterface::class)));
         $container->set(MarketingFlyerRepository::class,static fn(Container $c):MarketingFlyerRepository=>new MarketingFlyerRepository($c->get(mysqli::class)));
         $container->set(MarketingFlyerNotificationOutboxRepository::class,static fn(Container $c):MarketingFlyerNotificationOutboxRepository=>new MarketingFlyerNotificationOutboxRepository($c->get(mysqli::class)));
         $container->set(PropertyAccessStoreInterface::class,static fn(Container $c):PropertyAccessStoreInterface=>$c->get(PropertyAccessRepository::class));
