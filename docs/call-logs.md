@@ -6,7 +6,7 @@ Called TN values resolve through `call_log_destinations`, never directly through
 
 Telephone numbers are normalized to E.164. Source timestamps are stored as `DATETIME(3)`, and Lumen duration remains authoritative seconds with millisecond precision in `DECIMAL(12,3) UNSIGNED`. Attribution is frozen on each imported call.
 
-Imports validate the complete workbook and reject unknown Called TNs before mutation. One transaction creates the import provenance row, call rows, and a single `admin.call_logs_imported` audit event. Exact-file SHA-256 uniqueness prevents uploading the same binary workbook twice; v1 intentionally performs no guessed row-level deduplication.
+Imports validate the complete workbook and reject unknown Called TNs before mutation. An active Corporate-approved entry in `call_log_called_tn_exclusions` skips only that exact normalized Called TN and creates one immutable `call_log_import_exclusions` ledger row per omitted source call. A number configured simultaneously as an active destination and exclusion fails closed. Inactive exclusions provide no authorization. One transaction creates the import provenance row, normal call rows, exclusion ledger rows, and a single `admin.call_logs_imported` audit event. Import counts reconcile as source rows = imported rows + excluded rows. Exact-file SHA-256 uniqueness prevents uploading the same binary workbook twice; v1 intentionally performs no guessed row-level deduplication.
 
 The restricted Call Logs page uses server-side pagination with 100, 250, or 500 rows per page (500 default) ordered by `started_at DESC, id DESC`. Access is limited server-side to the configured protected principal. V1 provides no call editing, deletion, or import-history UI.
 

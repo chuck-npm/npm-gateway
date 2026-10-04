@@ -95,6 +95,7 @@ final class SchemaVerifier
         if(isset($executed[ApplicationReviewsSchema::MIGRATION])){$this->verifyApplicationReviewsSchema();}
         if(isset($executed[CallLogsSchema::MIGRATION])){$this->verifyCallLogsSchema();}
         if(isset($executed[CallLogDestinationsSchema::MIGRATION])){$this->verifyCompleteCallLogDestinations();}
+        if(isset($executed[CallLogExclusionsSchema::MIGRATION])){$this->verifyCallLogExclusions();}
         if(isset($executed[ApartmentsComSchema::MIGRATION])){$this->verifyApartmentsComSchema();}
         if(isset($executed[ZillowComSchema::MIGRATION])){$this->verifyZillowComSchema();}
         if(isset($executed[ChaseStatementsSchema::MIGRATION])){$this->verifyChaseStatementsSchema();}
@@ -139,6 +140,15 @@ final class SchemaVerifier
     private function verifyCompleteCallLogDestinations():void
     {
         $rows=$this->connection->query("SELECT d.called_tn,COALESCE(p.display_name,d.external_display_name) destination,d.property_id,d.external_display_name,d.active FROM call_log_destinations d LEFT JOIN properties p ON p.id=d.property_id")->fetch_all(MYSQLI_ASSOC);$byTn=[];foreach($rows as$row)$byTn[(string)$row['called_tn']]=$row;foreach(CallLogDestinationsSchema::MAPPINGS as$tn=>$name){$row=$byTn[$tn]??null;if($row===null||(string)$row['destination']!==$name||(int)$row['active']!==1)throw new MigrationException("Call Log destination {$tn} is missing or invalid.");if($name==='Suburban'){if($row['property_id']!==null||(string)$row['external_display_name']!=='Suburban')throw new MigrationException('Suburban must remain an external Call Log destination.');}elseif($row['property_id']===null||$row['external_display_name']!==null)throw new MigrationException("Call Log destination {$tn} must resolve through properties.");}
+    }
+    private function verifyCallLogExclusions():void
+    {
+        foreach(CallLogExclusionsSchema::TABLES as$table){$meta=$this->tableMetadata($table);foreach($meta['foreign_keys']as$key=>$rule)if($rule!=='RESTRICT')throw new MigrationException("Invalid foreign key {$key} on {$table}.");}
+        $imports=$this->tableMetadata('call_log_imports');if(!isset($imports['columns']['excluded_row_count']))throw new MigrationException('Missing excluded_row_count on call_log_imports.');if(!isset($imports['checks']['chk_call_log_imports_counts']))throw new MigrationException('Missing reconciled Call Log import count constraint.');
+        $policies=$this->tableMetadata('call_log_called_tn_exclusions');foreach(['uq_call_log_tn_exclusions_public_id','uq_call_log_tn_exclusions_called_tn','idx_call_log_tn_exclusions_approver']as$index)if(!isset($policies['indexes'][$index]))throw new MigrationException("Missing index {$index} on call_log_called_tn_exclusions.");
+        $ledger=$this->tableMetadata('call_log_import_exclusions');foreach(['uq_call_log_import_exclusions_public_id','uq_call_log_import_exclusions_import_row','idx_call_log_import_exclusions_policy','idx_call_log_import_exclusions_called']as$index)if(!isset($ledger['indexes'][$index]))throw new MigrationException("Missing index {$index} on call_log_import_exclusions.");
+        $tn=CallLogExclusionsSchema::CALLED_TN;$s=$this->connection->prepare('SELECT reason,active FROM call_log_called_tn_exclusions WHERE called_tn=?');$s->bind_param('s',$tn);$s->execute();$row=$s->get_result()->fetch_assoc();$s->close();if($row===null||(string)$row['reason']!==CallLogExclusionsSchema::REASON||(int)$row['active']!==1)throw new MigrationException('The approved Call Log Called TN exclusion is missing or invalid.');
+        $s=$this->connection->prepare('SELECT COUNT(*) FROM call_log_destinations d JOIN call_log_called_tn_exclusions e ON e.called_tn=d.called_tn WHERE d.active=1 AND e.active=1');$s->execute();$conflicts=(int)$s->get_result()->fetch_row()[0];$s->close();if($conflicts!==0)throw new MigrationException('A Called TN is both an active destination and active exclusion.');
     }
 
     private function verifyApartmentsComSchema():void
