@@ -6,6 +6,7 @@ return [
     '/login' => ['methods' => ['GET', 'POST'], 'controller' => 'authentication'],
     '/logout' => ['methods' => ['POST'], 'controller' => 'authentication'],
     '/dashboard' => ['methods' => ['GET'], 'controller' => 'dashboard', 'middleware' => ['authentication']],
+    '/dashboard-preview' => ['methods' => ['GET'], 'controller' => 'dashboard', 'middleware' => ['authentication']],
     '/community-actions' => ['name'=>'community-actions.index','methods'=>['GET'],'controller'=>'community-actions','middleware'=>['authentication']],
     '/community-actions/{propertySlug}' => ['name'=>'community-actions.show','methods'=>['GET'],'controller'=>'community-actions','middleware'=>['authentication']],
     '/community-actions/{propertySlug}/application-reviews' => ['names'=>['GET'=>'community-actions.application-reviews','POST'=>'community-actions.application-reviews.store'],'methods'=>['GET','POST'],'controller'=>'application-reviews','middleware'=>['authentication']],

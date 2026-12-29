@@ -18,7 +18,7 @@ final class AuthenticationController
  public function login(Request $request,\DateTimeImmutable $now):Response
  {
   if(!$this->csrf->valid($request->post['_token']??null))return new Response(419,'Invalid request.');
-  try{$result=$this->authentication->authenticate(new LoginRequest($request->post['username']??'',$request->post['password']??''),new ClientContext($request->ip(),$request->agent(),$now));$r=Response::redirect($this->returns?->consume()??'/dashboard');return new Response($r->status,'',$r->headers,[$this->cookie->set($result->session->reveal())]);}
+  try{$result=$this->authentication->authenticate(new LoginRequest($request->post['username']??'',$request->post['password']??''),new ClientContext($request->ip(),$request->agent(),$now));$r=Response::redirect($this->returns?->consume()??'/dashboard-preview');return new Response($r->status,'',$r->headers,[$this->cookie->set($result->session->reveal())]);}
   catch(InvalidCredentialsException){return $this->loginForm('The username or password is incorrect.',(string)($request->post['username']??''));}
  }
  public function logout(Request $request,string $raw,\DateTimeImmutable $now):Response

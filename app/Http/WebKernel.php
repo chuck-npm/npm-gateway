@@ -44,6 +44,7 @@ final class WebKernel
   if($request->path==='/login'&&$request->method==='GET')return $this->authentication->loginForm();
   if($request->path==='/login'&&$request->method==='POST')return $this->authentication->login($request,$now);
   if($request->path==='/dashboard'&&$request->method==='GET')return $this->middleware->handle($request,fn(AuthenticatedRequestContext $c):Response=>$this->dashboard->index($c),$now);
+  if($request->path==='/dashboard-preview'&&$request->method==='GET')return $this->middleware->handle($request,fn(AuthenticatedRequestContext $c):Response=>$this->dashboard->preview($c),$now);
   if($request->path==='/corporate/marketing/flyers'&&$this->marketingFlyers)return$this->middleware->handle($request,fn(AuthenticatedRequestContext$c):Response=>$request->method==='POST'?$this->marketingFlyers->store($request,$c):$this->marketingFlyers->index($request,$c),$now);
   if($request->path==='/corporate/marketing/flyers/new'&&$request->method==='GET'&&$this->marketingFlyers)return$this->middleware->handle($request,fn(AuthenticatedRequestContext$c):Response=>$this->marketingFlyers->create($c),$now);
   if(preg_match('#^/corporate/marketing/flyers/([0-9A-HJKMNP-TV-Z]{26})/(view|download)$#',$request->path,$m)&&$request->method==='GET'&&$this->marketingFlyers)return$this->middleware->handle($request,fn(AuthenticatedRequestContext$c):Response=>$this->marketingFlyers->asset($m[1],$m[2],$c),$now);

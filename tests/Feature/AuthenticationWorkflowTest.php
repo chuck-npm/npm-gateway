@@ -40,8 +40,34 @@ final class AuthenticationWorkflowTest extends TestCase
  }
  public function testGetLoginRendersCsrfAndFields():void{$r=$this->kernel->handle(new Request('GET','/login'),$this->now());self::assertSame(200,$r->status);self::assertStringContainsString($this->state['csrf'],$r->body);self::assertStringContainsString('name="password"',$r->body);}
  public function testFailedLoginIsNeutralAndNeverEchoesPassword():void{$this->authentication->fail=true;$r=$this->kernel->handle($this->loginRequest('TEST-secret-password'),$this->now());self::assertSame(200,$r->status);self::assertStringContainsString('The username or password is incorrect.',$r->body);self::assertStringContainsString('value="admin"',$r->body);self::assertStringNotContainsString('TEST-secret-password',$r->body);self::assertSame([],$r->cookies);}
- public function testSuccessfulLoginRedirectsAndSetsOpaqueCookie():void{$r=$this->kernel->handle($this->loginRequest('TEST-valid-password'),$this->now());self::assertSame(303,$r->status);self::assertSame('/dashboard',$r->headers['Location']);self::assertSame(str_repeat('s',43),$r->cookies[0]['value']);self::assertArrayNotHasKey('user_id',$r->cookies[0]);}
+ public function testSuccessfulLoginRedirectsAndSetsOpaqueCookie():void{$r=$this->kernel->handle($this->loginRequest('TEST-valid-password'),$this->now());self::assertSame(303,$r->status);self::assertSame('/dashboard-preview',$r->headers['Location']);self::assertSame(str_repeat('s',43),$r->cookies[0]['value']);self::assertArrayNotHasKey('user_id',$r->cookies[0]);}
  public function testDashboardRequiresValidSession():void{$missing=$this->kernel->handle(new Request('GET','/dashboard'),$this->now());self::assertSame('/login',$missing->headers['Location']);$valid=$this->kernel->handle(new Request('GET','/dashboard',[],['npm_gateway_session'=>str_repeat('s',43)]),$this->now());self::assertSame(200,$valid->status);self::assertStringContainsString('Test Administrator',$valid->body);}
+ public function testPreviewRequiresAuthenticationAndHidesUnassignedTools(): void
+ {
+     $guest = $this->kernel->handle(new Request('GET', '/dashboard-preview'), $this->now());
+     self::assertSame('/login', $guest->headers['Location']);
+     $request = new Request('GET', '/dashboard-preview', [], ['npm_gateway_session'=>str_repeat('s',43)]);
+     $response = $this->kernel->handle($request, $this->now());
+     self::assertSame(200, $response->status);
+     self::assertStringContainsString('Welcome, Test Administrator.', $response->body);
+     self::assertStringNotContainsString('Corporate', explode('</nav>', $response->body)[0]);
+     self::assertStringContainsString('data-bs-target="#quick-info"', $response->body);
+     self::assertStringContainsString('id="quick-info"', $response->body);
+     self::assertSame(5, substr_count($response->body, 'data-kind="contact"'));
+     self::assertSame(9, substr_count($response->body, 'data-kind="address"'));
+     self::assertSame(9, substr_count($response->body, 'data-kind="all"'));
+     self::assertSame(8, substr_count($response->body, '<strong>IVR</strong>'));
+     self::assertStringNotContainsString('/community-actions/', $response->body);
+     self::assertDoesNotMatchRegularExpression('/mailto:[^"]+@rentertext\.com/i', $response->body);
+     self::assertStringContainsString("data-copy=\"Boulder Trails MHC\n609 Dewey St.\nSylvester, GA 31791\nContact: Tori Exum\nPhone: (229) 449-5184\"", $response->body);
+     self::assertStringContainsString("data-copy=\"Pine Hill MHP\n382 GA Hwy 125 S, Lot BB1\nTifton, GA 31794\nContact: Amanda Watson\nPhone: (229) 445-7222\"", $response->body);
+     self::assertStringNotContainsString('<article>', $response->body);
+     foreach (['/dashboard-preview','/employees','/properties','/community-actions','/notifications','/my/emergency-contact','/dashboard'] as $path) {
+         self::assertStringContainsString('href="'.$path.'"', $response->body);
+     }
+     self::assertStringContainsString('method="post" action="/logout"', $response->body);
+     self::assertStringContainsString($this->state['csrf'], $response->body);
+ }
  public function testInvalidSessionClearsCookie():void{$this->sessions->invalid=true;$r=$this->kernel->handle(new Request('GET','/dashboard',[],['npm_gateway_session'=>str_repeat('s',43)]),$this->now());self::assertSame('/login',$r->headers['Location']);self::assertSame('',$r->cookies[0]['value']);}
  public function testLogoutIsPostOnlyAndRevokes():void{$get=$this->kernel->handle(new Request('GET','/logout'),$this->now());self::assertSame(405,$get->status);$post=$this->kernel->handle(new Request('POST','/logout',['_token'=>$this->state['csrf']],['npm_gateway_session'=>str_repeat('s',43)]),$this->now());self::assertSame('/login',$post->headers['Location']);self::assertTrue($this->sessions->loggedOut);self::assertSame('',$post->cookies[0]['value']);}
  public function testInvalidCsrfDoesNotAuthenticateOrLogout():void{$r=$this->kernel->handle(new Request('POST','/login',['_token'=>'bad','username'=>'admin','password'=>'TEST-secret']),$this->now());self::assertSame(419,$r->status);self::assertSame(0,$this->authentication->calls);}
